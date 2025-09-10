@@ -1,8 +1,16 @@
+# docker/docker-compose.yml
+#
+# Use Docker Compose to define and run multi-container Docker applications.
+# This file sets up services for a backend API, blockchain node, frontend, oracle service,
+# security service, and smart contracts, all connected via a shared network.
+
 services:
   backend_api:
-    build: ./backend-api
+    build:
+      context: ./backend-api
+      dockerfile: Dockerfile.dev
     ports:
-      - "5000:5000"
+      - "3000:3000"   # updated to match server.js listening port
     volumes:
       - ./backend-api:/app
     networks:
