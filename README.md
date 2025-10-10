@@ -132,10 +132,64 @@ kubectl apply -f k8s/
 📋 Manifest Workflow (Manual Test)
 🔹 Submit Manifest via Curl
 
-bash
-curl -X POST http://localhost:8080/api/intake/manifest \
+bash test CORS
+curl -i -X OPTIONS http://localhost:3000/shipment \
+  -H "Origin: http://localhost:5173" \
+  -H "Access-Control-Request-Method: POST"
+
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin, Access-Control-Request-Headers
+Access-Control-Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE
+Content-Length: 0
+Date: Fri, 12 Sep 2025 19:48:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+
+bash test CORS
+curl -i -X OPTIONS http://localhost:8080/api/intake/manifest \
+  -H "Origin: http://localhost:5173" \
+  -H "Access-Control-Request-Method: POST"
+
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE
+Vary: Access-Control-Request-Headers
+Content-Length: 0
+Date: Fri, 12 Sep 2025 19:48:50 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+bash test MANIFEST
+curl -i -X POST http://localhost:3000/shipment \
+  -H "Origin: http://localhost:5173" \
   -H "Content-Type: application/json" \
-  -d '{"sender":"Richard", "receiver":"Kalani", "carrier":"FedEx"}'
+  -d `{
+    "action": "submit",
+    "agent": { "carrier": "FedEx" },
+    "shipment": {
+      "id": "MOCK-001",
+      "origin": "Denver, CO",
+      "destination": "San Diego, CA",
+      "contents": ["Books", "Electronics"],
+      "timestamp": "2025-09-12T18:30:00Z"
+    }`
+
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Content-Type: application/json; charset=utf-8
+Content-Length: 192
+ETag: W/"c0-eUZOuRKqSOB3yxXBd+JYHxlLezw"
+Date: Fri, 12 Sep 2025 19:51:52 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"status":"success","carrier":"FedEx","token":"mock-token-1z4ljwmf","blockchain_tx":"0xf4fd4fd088e53000000000000000000000000000000000000000000000000000","timestamp":"2025-09-12T19:51:52.475Z"}
 
 🔹 Submit via Frontend Button
 Fill out the form
@@ -147,28 +201,64 @@ Paste Manafest for Submission
 Example Manafest
 ---
 {
-  "origin": "80112",
-  "destination": "80113",
-  "weight": "5",
-  "insurance": true,
   "carrier": "FedEx",
-  "departure_time": "07/22/2025 5:00PM",
-  "arrival_time": "07/25/2025 10:00AM",
-  "fragility": "Very",
-  "sender": "Richard O'Brien",
-  "receiver": "Kalani Weldon",
-  "priority": "High",
-  "transportMode": "truck",
-  "contents": "Electronics",
-  "departure_location": "Centennial, CO",
-  "arrival_location": "Highlands Ranch, CO",
-  "status_dispatch": "Pending",
-  "status_transit": "Pending",
-  "status_delivery": "Pending"
+  "origin": "Denver, CO",
+  "destination": "San Diego, CA",
+  "weight": "15lbs",
+  "dimensions": "18x12x10",
+  "insurance": true,
+  "transportMode": "air",
+  "priority": "Express",
+  "sender": "Acme Corp",
+  "receiver": "John Doe",
+  "contents": ["Books", "Electronics", "Clothing"],
+  "fragility": "High",
+  "departure_location": "Denver International Airport",
+  "departure_time": "2025-09-15T09:00:00Z",
+  "status_dispatch": "Dispatched",
+  "contract_hash": "0xabc123def456...",
+  "status_transit": "In Transit",
+  "customs_clearance": "Cleared",
+  "arrival_location": "San Diego International Airport",
+  "arrival_time": "2025-09-16T14:30:00Z",
+  "status_delivery": "Pending",
+  "notes": "Handle with care – fragile items"
 }
+
 ---
 
 Token will display on successful response
+
+POST /audit hit — received: {
+  source: 'manual',
+  role: 'agent',
+  timestamp: '2025-10-10T16:36:14.298Z',
+  action: 'submitOrder'
+}
+DEBUG: Returning stubbed blockchain response: {
+  status: 'success',
+  carrier: 'FedEx',
+  token: 'mock-live-token-mi7qv8i5',
+  blockchain_tx: '0xad0f7d35160b9000000000000000000000000000000000000000000000000000',
+  timestamp: '2025-10-10T16:36:14.871Z',
+  contract_id: 'demo-contract-377'
+}
+POST /audit hit — received: {
+  source: 'manual',
+  role: 'agent',
+  timestamp: '2025-10-10T16:36:21.862Z',
+  action: 'submitOrder'
+}
+DEBUG: Returning stubbed blockchain response: {
+  status: 'success',
+  carrier: 'FedEx',
+  token: 'mock-live-token-0bs9zrfc',
+  blockchain_tx: '0x18983e2edfab4000000000000000000000000000000000000000000000000000',
+  timestamp: '2025-10-10T16:36:22.389Z',
+  contract_id: 'demo-contract-840'
+}
+
+-----------------------------------------------------------------------------------------
 
 ⚙️ Folder Structure Summary
 SAFESHIPPING/

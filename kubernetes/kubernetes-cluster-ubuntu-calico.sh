@@ -1,3 +1,4 @@
+#kubernetes/kubernetes-cluster-ubuntu-calico.sh
 #!/bin/bash
 set -e  # Exit on errors
 
@@ -129,10 +130,14 @@ curl -sSL http://$WSL_IP:6443 || {
 echo "✅ Kubernetes setup complete with modified Calico!"
 
 echo "✅ Deploying SafeShipping Application..."
-kubectl apply -f frontend-deployment.yaml
-kubectl apply -f backend-deployment.yaml
-kubectl apply -f frontend-service.yaml
-kubectl apply -f backend-service.yaml
+kubectl create namespace safeshipping --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f kubernetes/backend-api-configmap.yaml
+kubectl apply -f kubernetes/frontend-configmap.yaml
+kubectl apply -f kubernetes/backend-secrets.yaml
+kubectl apply -f kubernetes/frontend-deployment.yaml
+kubectl apply -f kubernetes/backend-api-deployment.yaml
+kubectl apply -f kubernetes/frontend-service.yaml
+kubectl apply -f kubernetes/backend-service.yaml
 
 kubectl get pods
 kubectl get services

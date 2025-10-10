@@ -1,33 +1,21 @@
-# Use Ubuntu 20.04 as the base image
-FROM ubuntu:20.04
+FROM node:20-slim AS runner
 
-# Set the working directory
 WORKDIR /app
 
-# Set timezone and prevent interactive prompts
-ENV TZ=Etc/UTC
-RUN ln -fs /usr/share/zoneinfo/$TZ /etc/localtime && apt-get update && apt-get install -y tzdata
+# Copy only what's needed for install first
+COPY package.json package-lock.json ./
+COPY apps/backend/package.json ./apps/backend/
+COPY packages/*/package.json ./packages/*/
 
-# Install required dependencies
-RUN apt-get update && apt-get install -y python3 python3-pip curl 
+# Install deps for backend + shared packages
+RUN npm install --global npm@latest \
+    && npm install --workspace apps/backend
 
-# Install Node.js **without** npm first
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash  
-RUN apt-get update && apt-get install -y nodejs 
+# Copy the rest of the source
+COPY . .
 
-# Manually install the latest npm version
-RUN npm install -g npm@latest
+# Build backend
+RUN npm run build --workspace apps/backend
 
-# Copy backend code into the container
-COPY . /app
-
-# Install dependencies
-RUN python3 -m pip install invoke
-RUN npm install uuid@latest superagent@latest eslint@latest --save
-RUN npm rebuild mediasoup
-
-# Expose port 5000
-EXPOSE 5000
-
-# Start the backend server
-CMD ["node", "src/index.js"]
+EXPOSE 3000
+CMD ["npm", "start", "--workspace", "apps/backend"]

@@ -24,7 +24,7 @@ spec:
         - name: PORT
           value: "4000"
         - name: BLOCKCHAIN_NODE_URL
-          value: "http://blockchain-node:8545"
+          value: "https://sepolia-rollup.arbitrum.io/rpc"
         - name: ORACLE_SERVICE_URL
           value: "http://oracle-service:3000"
         - name: JWT_SECRET

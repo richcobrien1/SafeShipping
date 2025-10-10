@@ -1,41 +1,158 @@
-// docker/backend-api/server.js
-// Backend API service for SafeShipping
-// Usage: Handles incoming webhook/receiver requests and basic health checks
-// Directory context: docker/backend-api
+// backend_api/server.js
 
-const express = require('express');
+import express from 'express';
+import cors from 'cors';
+
 const app = express();
+const PORT = process.env.PORT || 3000;
 
-// Middleware to parse JSON bodies
+// Middleware
+app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
 
-// Environment variables
-const PORT = process.env.PORT || 3000;
-const API_KEY = process.env.SAFESHIP_API_KEY || 'dev-key';
+// --- In-memory store for mock audit records ---
+const auditLog = [];
 
-// Health check route
-app.get('/', (req, res) => {
-  res.send('SafeShipping Backend API is running');
+// --- Helper to create a mock audit record ---
+function createMockAuditRecord(overrides = {}) {
+  return {
+    id: 'AUD-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+    carrier: overrides.carrier || ['FedEx', 'UPS', 'DHL'][Math.floor(Math.random() * 3)],
+    origin: overrides.origin || 'Denver, CO',
+    destination: overrides.destination || 'San Diego, CA',
+    contents: overrides.contents || ['Books', 'Electronics'],
+    blockchain_tx: '0x' + Math.random().toString(16).substring(2).padEnd(64, '0'),
+    timestamp: overrides.timestamp || new Date().toISOString(),
+    status: overrides.status || 'delivered'
+  };
+}
+
+// --- GET /audit ---
+// Returns stored audit log if available, otherwise seeds with mock data
+app.get('/audit', (req, res) => {
+  console.log('GET /audit hit');
+  if (auditLog.length > 0) {
+    return res.json({
+      status: 'ok',
+      message: 'Current audit log',
+      data: auditLog
+    });
+  }
+  const mockData = Array.from({ length: 5 }, () => createMockAuditRecord());
+  res.json({
+    status: 'ok',
+    message: 'Mock audit data',
+    data: mockData
+  });
 });
 
-// Example receiver endpoint
-app.post('/receiver', (req, res) => {
-  const receivedKey = req.headers['x-api-key'];
+// --- POST /audit ---
+// 1. If payload looks like a real audit event, store it
+// 2. Otherwise treat as filter request
+app.post('/audit', (req, res) => {
+  console.log('POST /audit hit — received:', req.body);
 
-  if (receivedKey !== API_KEY) {
-    console.warn('Unauthorized request received');
-    return res.status(401).json({ error: 'Unauthorized' });
+  if (req.body && (req.body.source || req.body.action)) {
+    const newRecord = createMockAuditRecord({
+      carrier: req.body.carrier,
+      origin: req.body.origin,
+      destination: req.body.destination,
+      contents: req.body.contents,
+      timestamp: req.body.timestamp || new Date().toISOString(),
+      status: req.body.status || 'pending'
+    });
+    auditLog.unshift(newRecord);
+    return res.json({
+      status: 'ok',
+      message: 'Audit event logged',
+      data: newRecord
+    });
   }
 
-  console.log('📦 Incoming payload:', req.body);
+  const { carrier, status } = req.body || {};
+  let filtered = [...auditLog];
 
-  // TODO: Add your SafeShipping processing logic here
-  // e.g., store in DB, trigger workflow, forward to another service
+  if (carrier) {
+    filtered = filtered.filter(r => r.carrier?.toLowerCase() === carrier.toLowerCase());
+  }
+  if (status) {
+    filtered = filtered.filter(r => r.status?.toLowerCase() === status.toLowerCase());
+  }
 
-  res.status(200).json({ status: 'success', received: true });
+  res.json({
+    status: 'ok',
+    message: 'Filtered audit log',
+    filters: req.body || {},
+    data: filtered
+  });
 });
 
-// Start server
+// --- Alias /api/audit to /audit ---
+app.get('/api/audit', (req, res) => {
+  console.log('GET /api/audit hit — aliasing to /audit');
+  res.redirect(307, '/audit');
+});
+app.post('/api/audit', (req, res) => {
+  console.log('POST /api/audit hit — aliasing to /audit');
+  res.redirect(307, '/audit');
+});
+
+// --- Example shipment endpoint (mock mode) ---
+app.post('/shipment', async (req, res) => {
+  try {
+    // Simulate a short processing delay
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    // Build a realistic mock blockchain response
+    const mockResponse = {
+      status: 'success',
+      carrier: req.body.agent?.carrier || req.body.carrier || 'Unknown',
+      token: 'mock-live-token-' + Math.random().toString(36).substring(2, 10),
+      blockchain_tx: '0x' + Math.random().toString(16).substring(2).padEnd(64, '0'),
+      timestamp: new Date().toISOString(),
+      contract_id: 'demo-contract-' + Math.floor(Math.random() * 1000).toString().padStart(3, '0')
+    };
+
+    console.log('DEBUG: Returning stubbed blockchain response:', mockResponse);
+    res.json(mockResponse);
+  } catch (err) {
+    console.error('Shipment creation failed:', err);
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+// --- POST /api/manifest ---
+// Handle manifest submission
+app.post('/api/manifest', async (req, res) => {
+  try {
+    console.log('POST /api/manifest received:', req.body);
+
+    // Simulate processing
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    // Mock response
+    const mockResponse = {
+      status: 'success',
+      message: 'Manifest submitted successfully',
+      token: 'mock-manifest-token-' + Math.random().toString(36).substring(2, 10),
+      blockchain_tx: '0x' + Math.random().toString(16).substring(2).padEnd(64, '0'),
+      timestamp: new Date().toISOString()
+    };
+
+    console.log('DEBUG: Returning manifest response:', mockResponse);
+    res.json(mockResponse);
+  } catch (err) {
+    console.error('Manifest submission failed:', err);
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+// --- Health check ---
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', message: 'Backend API is running' });
+});
+
+// --- Start server ---
 app.listen(PORT, () => {
-  console.log(`🚀 SafeShipping Backend API listening on port ${PORT}`);
+  console.log(`Backend API listening on port ${PORT}`);
 });

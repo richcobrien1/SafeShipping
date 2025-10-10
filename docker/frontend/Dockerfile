@@ -1,18 +1,20 @@
-# Production Dockerfile for smart contract development
-FROM ubuntu:latest
+# frontend/Dockerfile
+# Dockerfile for SafeShipping Vite frontend (hot reload + debug mode)
 
-# Install dependencies
-RUN apt update && apt install -y ca-certificates curl && \
-    curl -fsSL https://deb.nodesource.com/setup_18.x | bash - && \
-    apt install -y nodejs
+FROM node:20-alpine
 
+# Set working directory
 WORKDIR /app
 
-# Copy application files into the container
-COPY . .
-
-# Ensure dependencies are installed
+# Install deps
+COPY package*.json ./
 RUN npm install
 
-# Start the application
-CMD ["node", "server.js"]
+# Copy full frontend code
+COPY . .
+
+# Expose Vite dev server port
+EXPOSE 5173
+
+# Start Vite dev server
+CMD ["npm", "run", "dev"]
