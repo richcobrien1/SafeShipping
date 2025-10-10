@@ -1,4 +1,6 @@
 // src/main.jsx
+// Entry point of the React application
+// Sets up the React app with authentication context and routing
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';

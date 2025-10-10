@@ -30,7 +30,7 @@ const IntakeCoreForm = ({ formData, updateField }) => {
         </Typography>
         <Grid container spacing={3}>
           <Grid item xs={12} sm={6}>
-            <TextField label={tr('intake.label.sender')} placeholder={tr('intake.placeholder.sender')} variant="filled" fullWidth value={formData.sender || ''} onChange={(e) => updateField('sender', e.target.value)} />
+            <TextField label={tr('intake.label.sender')} placeholder={tr('intake.placeholder.sender')} variant="outlined" fullWidth value={formData.sender || ''} onChange={(e) => updateField('sender', e.target.value)} />
           </Grid>
           <Grid item xs={12} sm={6}>
             <TextField label={tr('intake.label.contents')} placeholder={tr('intake.placeholder.contents')} variant="filled" fullWidth value={formData.contents || ''} onChange={(e) => updateField('contents', e.target.value)} />

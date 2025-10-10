@@ -1,8 +1,9 @@
 {
   "cryo": {
     "feedback": {
-      "error": "Something went wrong",
-      "success": "Order submitted!"
+      "pending": "Processing…",
+      "success": "Order submitted successfully!",
+      "error": "Error submitting order. Please try again."
     }
   },
   "dashboard": {
@@ -33,6 +34,7 @@
   },
   "intake": {
     "actions": {
+      "submitManifest": "Submit Manifest",
       "submitOrder": "Submit Order",
       "submitViaApi": "Submit via API"
     },
@@ -137,6 +139,12 @@
     },
     "response": {
       "carrier": "Carrier",
+      "pending": "Processing shipment...",
+      "success": "Order submitted successfully!",
+      "successWithDestination": "Order submitted successfully to {{destination}}!",
+      "verifiedToken": "Verified Blockchain Token",
+      "token": "Token",
+      "timestamp": "Timestamp",
       "error": "Error"
     },
     "section": {

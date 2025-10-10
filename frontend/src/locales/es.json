@@ -1,8 +1,9 @@
 {
   "cryo": {
     "feedback": {
-      "error": "Algo salió mal",
-      "success": "¡Orden enviada!"
+      "pending": "Procesando…",
+      "success": "¡Pedido enviado con éxito!",
+      "error": "Algo salió mal"
     }
   },
   "dashboard": {
@@ -136,7 +137,13 @@
       "NA": "Norteamérica"
     },
     "response": {
+      "pending": "Procesando envío...",
+      "success": "¡Pedido enviado con éxito!",
+      "successWithDestination": "¡Pedido enviado con éxito a {{destination}}!",
+      "verifiedToken": "Token de blockchain verificado",
       "carrier": "Transportista",
+      "token": "Token",
+      "timestamp": "Marca de tiempo",
       "error": "Error"
     },
     "section": {

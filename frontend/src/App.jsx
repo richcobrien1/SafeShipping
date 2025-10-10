@@ -1,6 +1,11 @@
+// frontend/src/App.jsx
+// Main application component with routing and theming
+// Sets up routes for different user roles and pages
+
 import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { Navigate, BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { ThemeProvider, CssBaseline } from "@mui/material";
+
 import AppRoutes from "./AppRoutes";
 import SiteTheme from "./themes/theme.cryochrome";
 import { AuthProvider } from "./auth/AuthContext";
@@ -18,6 +23,7 @@ export default function App() {
       <AuthProvider>
         <Router>
           <Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/agent" element={<AgentDashboard />} />
             <Route path="/field" element={<FieldRepDashboard />} />

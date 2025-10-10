@@ -1,8 +1,14 @@
 {
   "cryo": {
     "feedback": {
-      "error": "エラーが発生しました",
-      "success": "注文が送信されました！"
+      "pending": "出荷を処理中...",
+      "success": "注文が正常に送信されました！",
+      "successWithDestination": "{{destination}} への注文が正常に送信されました！",
+      "verifiedToken": "ブロックチェーントークンを確認しました",
+      "carrier": "運送業者",
+      "token": "トークン",
+      "timestamp": "タイムスタンプ",
+      "error": "問題が発生しました"
     }
   },
   "dashboard": {

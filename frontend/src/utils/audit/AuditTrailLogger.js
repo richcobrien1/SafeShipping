@@ -9,9 +9,14 @@ export const logUserAction = ({ source, role, timestamp, action }) => {
     timestamp: timestamp.toISOString(),
     action,
   };
-  return fetch('/api/audit', {
-    method: 'POST',
-    body: JSON.stringify(auditPayload),
-    headers: { 'Content-Type': 'application/json' },
-  });
+  try {
+    return fetch(`${import.meta.env.VITE_API_BASE_URL}/audit`, {
+      method: 'POST',
+      body: JSON.stringify(auditPayload),
+      headers: { 'Content-Type': 'application/json' },
+    });
+  } catch (err) {
+    console.warn('Audit logging failed:', err);
+  }
 };
+

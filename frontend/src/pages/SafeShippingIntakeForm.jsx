@@ -56,47 +56,53 @@ const SafeShippingIntakeForm = ({ title }) => {
   const handleManifestPaste = (e) => {
     const raw = e.target.value;
     setApiPayload(raw);
+
+    let parsed;
     try {
-      const parsed = JSON.parse(raw);
-      const safe = Object.entries(parsed).reduce((acc, [key, val]) => {
-        acc[key] = val ?? '';
-        return acc;
-      }, {});
-      setFormData(prev => ({ ...prev, ...safe }));
+      parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
     } catch (err) {
-      console.warn('Manifest JSON parse error:', err);
+      console.warn('[ManifestPaste] JSON parse error:', err);
+      parsed = {}; // fallback to empty object
     }
+
+    const safe = Object.entries(parsed).reduce((acc, [key, val]) => {
+      acc[key] = val ?? '';
+      return acc;
+    }, {});
+
+    setFormData(prev => ({ ...prev, ...safe }));
   };
 
-  const handleFormSubmit = () => {
+  const handleFormSubmit = async () => {
     logUserAction({
       source: 'manual',
       role: userRole,
       timestamp: new Date(),
       action: 'submitOrder',
     });
-    setFeedbackStatus('pending');
-    setTimeout(() => setFeedbackStatus('success'), 1500);
-  };
-
-  const handleApiSubmit = async () => {
-    logUserAction({
-      source: 'api',
-      role: userRole,
-      timestamp: new Date(),
-      action: 'submitOrderViaAPI',
-    });
 
     setFeedbackStatus('pending');
 
     try {
-      const res = await fetch('http://localhost:8080/api/intake/manifest', {
+      console.log('Submitting payload:', apiPayload);
+      const shipment = JSON.parse(apiPayload);
+      const payload = {
+        action: "submit",
+        agent: { carrier: shipment.carrier || "Unknown" },
+        shipment: shipment
+      };
+      console.log('Wrapped payload:', JSON.stringify(payload, null, 2));
+      const res = await fetch('http://localhost:3000/shipment', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: apiPayload
+        headers: {
+          'Content-Type': 'application/json',
+          'Origin': 'http://localhost:5173'
+        },
+        body: JSON.stringify(payload)
       });
-
+      console.log('Response status:', res.status);
       const result = await res.json();
+      console.log('Response data:', result);
 
       if (res.ok && result.token) {
         setApiResponse({
@@ -132,18 +138,21 @@ const SafeShippingIntakeForm = ({ title }) => {
       {/* ✅ Submission Controls */}
       <Box sx={{ mt: 4, textAlign: 'center' }}>
         <Button variant="contained" onClick={handleFormSubmit}>
-          {t('intake.actions.submitOrder', language)}
+          {t('intake.actions.submitManifest', language)}
         </Button>
-        <Box sx={{ mt: 2 }}>
-          <CryoFeedback
-            status={feedbackStatus}
-            emoji={
-              feedbackStatus === 'success' ? '✅' :
-              feedbackStatus === 'error' ? '⚠️' : '🧊'
-            }
-            animation={feedbackStatus === 'pending' ? 'spin' : 'pulse'}
-          />
-        </Box>
+
+        {feedbackStatus && feedbackStatus !== 'idle' && (
+          <Box sx={{ mt: 2 }}>
+            <CryoFeedback
+              status={feedbackStatus}
+              emoji={
+                feedbackStatus === 'success' ? '✅' :
+                feedbackStatus === 'error' ? '⚠️' : '🧊'
+              }
+              animation={feedbackStatus === 'pending' ? 'spin' : 'pulse'}
+            />
+          </Box>
+        )}
       </Box>
 
       {/* 🔲 API Payload Panel */}
@@ -189,21 +198,41 @@ const SafeShippingIntakeForm = ({ title }) => {
         <Button
           variant="outlined"
           sx={{ mt: 2 }}
-          onClick={handleApiSubmit}
+          onClick={handleFormSubmit}
         >
-          {t('intake.actions.submitViaApi', language)}
+          {t('intake.actions.submitManifest', language)}
         </Button>
 
         {apiResponse && (
           <Box sx={{ mt: 3 }}>
             <CryoFeedback
               status={apiResponse.status}
-              emoji={apiResponse.status === 'success' ? '📦' : '❌'}
-              animation={apiResponse.status === 'success' ? 'bounce' : 'shake'}
+              emoji={
+                apiResponse.status === 'pending' ? '⏳' :
+                apiResponse.status === 'success' ? '📦' :
+                '❌'
+              }
+              animation={
+                apiResponse.status === 'pending' ? 'pulse' :
+                apiResponse.status === 'success' ? 'bounce' :
+                'shake'
+              }
               message={
-                apiResponse.status === 'success'
-                  ? `✅ Verified Blockchain Token:\n${apiResponse.token}\nCarrier: ${apiResponse.carrier}\nTimestamp: ${apiResponse.timestamp}`
-                  : `❌ Error: ${apiResponse.message}`
+                apiResponse.status === 'pending' ? (
+                  <>⏳ Processing shipment...</>
+                ) : apiResponse.status === 'success' ? (
+                  <>
+                    ✅ Verified Blockchain Token<br />
+                    Carrier: <code>{apiResponse.carrier || '—'}</code><br />
+                    Token: <code>{apiResponse.token || '—'}</code><br />
+                    Timestamp: <code>{apiResponse.timestamp || '—'}</code>
+                  </>
+                ) : (
+                  <>
+                    ❌ Error<br />
+                    <code>{apiResponse.message || 'Unknown error'}</code>
+                  </>
+                )
               }
             />
           </Box>

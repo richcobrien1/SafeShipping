@@ -1,289 +1,268 @@
-// frontend/src/components/intake/AgentIntakePanel.jsx
-// AgentIntakePanel — Manual intake view for agent-led entry and manifest paste
-// Includes cleaned layout with one transport dropdown and restored carrier dropdown
+// frontend/src/components/intake/IntakeForm.jsx
+// IntakeForm — User-facing intake form for shipment entry
+// Instrumented for click-path tracing + rawResponse display
 
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useContext, useState } from 'react';
 import {
-  Grid,
-  TextField,
+  Box,
   Typography,
   Divider,
   Button,
-  Box,
-  Checkbox,
-  FormControlLabel,
-  Select,
-  MenuItem,
+  TextField
 } from '@mui/material';
-import TextareaAutosize from '@mui/material/TextareaAutosize';
-import { t } from '../../locales/index';
 import { UserContext } from '../../context/UserProvider';
+import { useAuth } from '../../auth/AuthContext';
+import { t } from '../../locales/index';
+import TabWrapper from './TabWrapper';
+import IntakeFields from './IntakeFields';
 import CryoFeedback from './CryoFeedback';
+import LocalizedDropdown from './LocalizedDropdown';
+import { logUserAction } from '../../utils/audit/AuditTrailLogger';
+import { getOptionsByRegion } from '../../utils/intake/RegionCarrierUtils';
 
-const transportModes = [
-  { value: 'cargo', labelKey: 'intake.transport.cargo' },
-  { value: 'air', labelKey: 'intake.transport.air' },
-  { value: 'truck', labelKey: 'intake.transport.truck' },
-  { value: 'courier', labelKey: 'intake.transport.courier' },
-];
+console.log('>>> IntakeForm.jsx loaded by bundler');
 
-const carrierOptions = ['DHL', 'FedEx', 'Maersk', 'UPS'];
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
-const AgentIntakePanel = () => {
+const IntakeForm = ({ role }) => {
+  console.log('>>> IntakeForm component rendered');
+
+  const { userLocale, userRegion } = useContext(UserContext);
+  const { language } = useAuth();
+
   const [feedbackStatus, setFeedbackStatus] = useState('idle');
-  const [formData, setFormData] = useState({
-    // AgentIntakePanel base fields
-    origin: '',
-    destination: '',
-    weight: '',
-    insurance: false,
-    carrier: '',
-    transportMode: '',
-    manifest: '',
+  const [formData, setFormData] = useState({});
+  const [apiPayload, setApiPayload] = useState('');
+  const [apiResponse, setApiResponse] = useState(null);
+  const [rawResponse, setRawResponse] = useState(null);
 
-    // Sender phase
-    sender: '',
-    contents: '',
-    fragility: '',
-    departure_location: '',
-    departure_time: '',
-    status_dispatch: '',
-    contract_hash: '',
+  const carrierOptions = getOptionsByRegion(userRegion)?.carriers || [];
 
-    // Transit phase
-    priority: '',
-    status_transit: '',
-
-    // Customs phase
-    customs_clearance: '',
-
-    // Delivery phase
-    receiver: '',
-    arrival_location: '',
-    arrival_time: '',
-    status_delivery: ''
-  });
-  const [compiledManifest, setCompiledManifest] = useState('{}');
-  const [response, setResponse] = useState(null);
-
-  const { userLocale: language } = useContext(UserContext);
-
-  const updateField = (field, value) => {
-    const next = { ...formData, [field]: value };
-
-    // Build updated manifest directly
-    const manifestPayload = Object.entries(next).reduce((acc, [key, val]) => {
-      if (key !== 'manifest') {
-        const valid = Array.isArray(val) ? val.length > 0 : val !== '';
-        if (valid) acc[key] = val;
-      }
-      return acc;
-    }, {});
-
-    setFormData({
-      ...next,
-      manifest: JSON.stringify(manifestPayload, null, 2)
-    });
-  };
-
-  useEffect(() => {
-    const filteredData = Object.entries(formData).reduce((acc, [key, value]) => {
-      const valid = Array.isArray(value) ? value.length > 0 : value !== '';
-      if (valid && key !== 'manifest') {
-        acc[key] = value;
-      }
-      return acc;
-    }, {});
-    setCompiledManifest(JSON.stringify(filteredData, null, 2));
-  }, [formData]);
-
-  const handleSubmit = () => {
+  const handleSubmit = async (payloadSource) => {
+    console.log('[IntakeForm] handleSubmit fired from', payloadSource);
     setFeedbackStatus('pending');
+    setApiResponse({ status: 'pending' });
+    setRawResponse({ status: 'debug', message: `handleSubmit started from ${payloadSource}` });
+
     try {
-      const parsed = JSON.parse(formData.manifest);
-      setTimeout(() => {
-        setResponse({ status: 'success', carrier: parsed.carrier });
+      let payload;
+      if (payloadSource === 'form') {
+        payload = formData;
+      } else {
+        payload = typeof apiPayload === 'string' ? JSON.parse(apiPayload) : apiPayload;
+      }
+
+      console.log('[IntakeForm] Sending payload:', payload);
+
+      const res = await fetch(`${API_BASE_URL}/shipment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+          'X-Request-ID': crypto.randomUUID()
+        },
+        body: JSON.stringify(payload)
+      });
+
+      console.log('[IntakeForm] Raw response status:', res.status);
+      const data = await res.json();
+      console.log('[IntakeForm] Parsed response:', data);
+
+      setRawResponse(data); // Always show whatever came back
+
+      if (data.status === 'success') {
+        setApiResponse({
+          status: 'success',
+          carrier: data.carrier || payload.carrier,
+          token: data.token,
+          timestamp: data.timestamp
+        });
         setFeedbackStatus('success');
-      }, 1200);
-    } catch {
-      setResponse({ status: 'error', message: 'Invalid JSON' });
+
+        try {
+          await logUserAction({
+            source: 'IntakeForm',
+            role,
+            timestamp: new Date(),
+            action: `Submitted shipment ${data.token || '(no token)'}`,
+            carrier: payload.carrier,
+            origin: payload.origin,
+            destination: payload.destination,
+            contents: payload.contents,
+            status: 'pending'
+          });
+        } catch (logErr) {
+          console.error('[IntakeForm] logUserAction failed:', logErr);
+        }
+      } else {
+        setApiResponse({ status: 'error', message: data.message || 'Unknown error' });
+        setFeedbackStatus('error');
+      }
+    } catch (err) {
+      console.error('[IntakeForm] Submission error:', err);
+      setRawResponse({ status: 'error', message: err.message || 'Invalid JSON' });
+      setApiResponse({ status: 'error', message: err.message || 'Invalid JSON' });
       setFeedbackStatus('error');
     }
   };
 
   return (
-    <Box sx={{ px: 4, py: 5 }}>
-      <Typography variant="h5" sx={{ mb: 2 }}>
-        {t('intake.panel.title', language)}
-      </Typography>
+    <Box className="intake-view cryochrome" sx={{ px: 4, py: 5 }}>
+      {/* Raw response dump */}
+      {rawResponse && (
+        <Box sx={{ mb: 3, p: 2, backgroundColor: '#300', color: '#fff', fontFamily: 'monospace' }}>
+          <Typography variant="subtitle2">Raw Response (success or error):</Typography>
+          <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+            {JSON.stringify(rawResponse, null, 2)}
+          </pre>
+        </Box>
+      )}
 
-      <Divider sx={{ mb: 3, borderColor: 'aqua' }} />
+      <TabWrapper defaultTab="Full Entry">
+        <Divider sx={{ mt: 4, mb: 2, borderColor: 'aqua' }} />
 
-      {/* 🚚 Section: Shipping Details */}
-      <Typography variant="subtitle1" sx={{ mb: 1 }}>
-        {t('intake.section.shippingDetails', language)}
-      </Typography>
+        {/* Full Entry Tab */}
+        <div label={t('intake.panel.title', language)}>
+          <IntakeFields
+            role={role}
+            userLocale={userLocale}
+            formData={formData}
+            setFormData={setFormData}
+            region={userRegion}
+          />
 
-      <Grid container spacing={3} justifyContent="center">
-        <Grid item xs={12} sm={6}>
-          <TextField
-            label={t('intake.label.originPostal', language)}
-            placeholder={t('intake.placeholder.originPostal', language)}
-            variant="filled"
-            fullWidth
-            value={formData.origin}
-            onChange={(e) => updateField('origin', e.target.value)}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <TextField
-            label={t('intake.label.destinationPostal', language)}
-            placeholder={t('intake.placeholder.destinationPostal', language)}
-            variant="filled"
-            fullWidth
-            value={formData.destination}
-            onChange={(e) => updateField('destination', e.target.value)}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <TextField
-            label={t('intake.label.weight', language)}
-            placeholder={t('intake.placeholder.weight', language)}
-            variant="filled"
-            fullWidth
-            value={formData.weight}
-            onChange={(e) => updateField('weight', e.target.value)}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <FormControlLabel
-            label={t('intake.label.insurance', language)}
-            control={
-              <Checkbox
-                checked={formData.insurance}
-                onChange={(e) => updateField('insurance', e.target.checked)}
-              />
-            }
-            sx={{ color: '#80deea', mt: 2 }}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <Select
+          <LocalizedDropdown
+            label="carrier"
+            options={carrierOptions}
+            locale={userLocale}
             value={formData.carrier}
-            onChange={(e) => updateField('carrier', e.target.value)}
-            fullWidth
-            variant="filled"
-            displayEmpty
-          >
-            <MenuItem value="" disabled>
-              {t('intake.label.carrier', language)}
-            </MenuItem>
-            {carrierOptions.map((carrier) => (
-              <MenuItem key={carrier} value={carrier}>
-                {t(`intake.carrier.${carrier}`, language)}
-              </MenuItem>
-            ))}
-          </Select>
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <Select
-            value={formData.transportMode}
-            onChange={(e) => updateField('transportMode', e.target.value)}
-            fullWidth
-            variant="filled"
-            displayEmpty
-          >
-            <MenuItem value="" disabled>
-              {t('intake.label.transportMode', language)}
-            </MenuItem>
-            {transportModes.map(({ value, labelKey }) => (
-              <MenuItem key={value} value={value}>
-                {t(labelKey, language)}
-              </MenuItem>
-            ))}
-          </Select>
-        </Grid>
-      </Grid>
+            onChange={(e) =>
+              setFormData((prev) => ({ ...prev, carrier: e.target.value }))
+            }
+          />
 
-      <Divider sx={{ my: 5, borderColor: 'aqua' }} />
+          <Box sx={{ mt: 3, textAlign: 'center' }}>
+            <Button
+              variant="contained"
+              onClick={() => {
+                console.log('>>> [IntakeForm] Button 1: Submit Order (form) clicked');
+                handleSubmit('form');
+              }}
+            >
+              {t('intake.actions.submitOrder', language)}
+            </Button>
+            <Box sx={{ mt: 2 }}>
+              <CryoFeedback
+                status={feedbackStatus}
+                emoji={
+                  feedbackStatus === 'pending' ? '⏳' :
+                  feedbackStatus === 'success' ? '✅' :
+                  feedbackStatus === 'error' ? '⚠️' : '🧊'
+                }
+                animation={
+                  feedbackStatus === 'pending' ? 'pulse' :
+                  feedbackStatus === 'success' ? 'bounce' : 'shake'
+                }
+                message={
+                  feedbackStatus === 'pending'
+                    ? <>⏳ {t('intake.response.pending', language)}</>
+                    : feedbackStatus === 'success'
+                      ? <>✅ {t('intake.response.success', language)} – [
+                          {apiResponse?.carrier || '—'}, {apiResponse?.token || '—'}, {apiResponse?.timestamp || '—'}]
+                        </>
+                      : feedbackStatus === 'error'
+                        ? <>❌ {t('intake.response.error', language)}<br />
+                            <code>{apiResponse?.message || 'Unknown error'}</code>
+                          </>
+                        : null
+                }
+              />
+            </Box>
+          </Box>
+        </div>
 
-      {/* 🔧 Live JSON Manifest Panel */}
-      <Typography variant="subtitle1" sx={{ mb: 1 }}>
-        {t('intake.section.liveManifestBuilder', language)}
-      </Typography>
+        <Divider sx={{ mt: 4, mb: 2, borderColor: 'aqua' }} />
 
-      <Grid container spacing={2} justifyContent="center">
-        <Grid item xs={12} md={8}>
+        {/* API Payload Tab */}
+        <div label="API Payload">
+          <Typography variant="subtitle1" sx={{ mb: 1 }}>
+            {t('intake.section.manifestPaste', language)}
+          </Typography>
           <TextField
-            label={t('intake.field.generatedManifest', language)}
+            label={t('intake.field.rawManifest', language)}
+            placeholder={t('intake.placeholder.apiPayload', language)}
             multiline
-            rows={10}
-            fullWidth
+            rows={6}
             variant="filled"
-            value={compiledManifest}
-            InputProps={{ readOnly: true, disableUnderline: true }}
+            fullWidth
+            value={apiPayload}
+            onChange={(e) => setApiPayload(e.target.value)}
+            InputProps={{ disableUnderline: true }}
             sx={{
-              fontFamily: 'monospace',
-              backgroundColor: 'rgba(255,255,255,0.03)',
+              backgroundColor: 'rgba(255,255,255,0.04)',
               borderRadius: 2,
-              input: { color: '#e0f7fa' },
-              label: { color: '#4dd0e1' },
+              fontFamily: 'monospace',
             }}
           />
-        </Grid>
-      </Grid>
 
-      <Divider sx={{ mb: 3, mt: 5, borderColor: 'aqua' }} />
-
-      {/* 📋 Section: Manifest Paste */}
-      <Typography variant="subtitle1" sx={{ mb: 1 }}>
-        {t('intake.section.manifestPaste', language)}
-      </Typography>
-
-      <Grid container spacing={2} justifyContent="center">
-        <Grid item xs={12} md={8}>
-        <TextareaAutosize
-          value={apiPayload}
-          onChange={handleManifestPaste}
-          minRows={6}
-          maxRows={20}
-          style={{
-            width: '100%',
-            resize: 'none',
-            fontFamily: 'monospace',
-            backgroundColor: 'rgba(255,255,255,0.04)',
-            borderRadius: '8px',
-            border: 'none',
-            padding: '1rem',
-            color: '#e0f7fa',
-            boxSizing: 'border-box'
-          }}
-        />
-        </Grid>
-        <Grid item xs={12} md={8}>
-          <Button variant="contained" onClick={handleSubmit} sx={{ mt: 2 }}>
-            {t('intake.actions.submitOrder', language)}
+          <Button
+            variant="outlined"
+            sx={{ mt: 2 }}
+            onClick={() => {
+              console.log('>>> [IntakeForm] Button 2: Submit via API clicked');
+              handleSubmit('api');
+            }}
+          >
+            {t('intake.actions.submitViaApi', language)}
           </Button>
-        </Grid>
-      </Grid>
 
-      {/* 🧊 Response Feedback */}
-      <Box sx={{ mt: 4 }}>
-        {response && (
-          <CryoFeedback
-            status={response.status}
-            emoji={response.status === 'success' ? '📦' : '❌'}
-            animation={response.status === 'success' ? 'bounce' : 'shake'}
-            message={
-              response.status === 'success'
-                ? `${t('intake.response.carrier', language)}: ${response.carrier}`
-                : `${t('intake.response.error', language)}: ${response.message}`
-            }
-          />
-        )}
-      </Box>
+          {apiResponse?.status && (
+            <Box sx={{ mt: 3 }}>
+              <CryoFeedback
+                status={apiResponse.status}
+                emoji={
+                  apiResponse.status === 'pending' ? '⏳' :
+                  apiResponse.status === 'success' ? '📦' : '❌'
+                }
+                animation={
+                  apiResponse.status === 'pending' ? 'pulse' :
+                  apiResponse.status === 'success' ? 'bounce' : 'shake'
+                }
+                message={
+                  apiResponse.status === 'pending' ? (
+                    <>⏳ {t('intake.response.pending', language)}</>
+                  ) : apiResponse.status === 'success' ? (
+                    <>
+                      ✅ {t('intake.response.success', language)} – [
+                      {apiResponse?.carrier || '—'}, {apiResponse?.token || '—'}, {apiResponse?.timestamp || '—'}]
+                    </>
+                  ) : (
+                    <>
+                      ❌ {t('intake.response.error', language)}<br />
+                      <code>{apiResponse.message || 'Unknown error'}</code>
+                    </>
+                  )
+                }
+              />
+            </Box>
+          )}
+        </div>
+        {/* Hypothetical Third Button */}
+        <div label="Quick Submit">
+          <Button
+            variant="text"
+            onClick={() => {
+              console.log('>>> [IntakeForm] Button 3: Quick Submit clicked');
+              handleSubmit('quick');
+            }}
+          >
+            Quick Submit
+          </Button>
+        </div>
+      </TabWrapper>
     </Box>
   );
 };
 
-export default AgentIntakePanel;
+export default IntakeForm;
+

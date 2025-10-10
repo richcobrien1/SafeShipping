@@ -83,6 +83,7 @@ export default function LoginPage() {
         <VideoBackground autoPlay loop muted playsInline>
           <source src="/assets/background-video1.mp4" type="video/mp4" />
         </VideoBackground>
+
         <FrostedPanel elevation={6}>
           <Typography variant="h4" sx={{ mb: 4 }}>
             {t("login.title", language)}

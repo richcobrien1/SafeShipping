@@ -11,8 +11,9 @@ export default function AppRoutes() {
 
   if (!isInitialized) return null;
 
+  // Redirect unauthenticated users to login
   if (!role && location.pathname !== "/login") {
-    return <Navigate to="/login" />;
+    return <Navigate to="/login" replace />;
   }
 
   return (
@@ -21,6 +22,8 @@ export default function AppRoutes() {
       <Route path="/agent" element={<AgentDashboard />} />
       <Route path="/ops" element={<OpsDashboard />} />
       <Route path="/field" element={<FieldRepDashboard />} />
+      {/* Catch-all fallback for unknown routes */}
+      <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
 }

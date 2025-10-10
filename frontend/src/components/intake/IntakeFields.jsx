@@ -1,204 +1,232 @@
-import React from 'react';
+// frontend/src/components/intake/IntakeForm.jsx
+// IntakeForm — User-facing intake form for shipment entry
+// Now with persistent debug HUD for live state visibility
+
+import React, { useContext, useState } from 'react';
 import {
   Box,
-  TextField,
   Typography,
   Divider,
-  FormControlLabel,
-  Checkbox
+  Button,
+  TextField
 } from '@mui/material';
+import { UserContext } from '../../context/UserProvider';
+import { useAuth } from '../../auth/AuthContext';
 import { t } from '../../locales/index';
+import TabWrapper from './TabWrapper';
+import IntakeFields from './IntakeFields';
+import CryoFeedback from './CryoFeedback';
 import LocalizedDropdown from './LocalizedDropdown';
+import { logUserAction } from '../../utils/audit/AuditTrailLogger';
+import { getOptionsByRegion } from '../../utils/intake/RegionCarrierUtils';
 
-const IntakeFields = ({ role, userLocale, formData, setFormData, region }) => {
-  const mode = formData.transportMode;
+console.log('>>> IntakeForm.jsx loaded by bundler');
 
-  // 🔍 Confirm locale presence
-  console.log('🧊 IntakeFields loaded with locale:', userLocale);
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
-  const update = (field) => (e) => {
-    const value = e.target?.type === 'checkbox' ? e.target.checked : e.target.value;
-    setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+const IntakeForm = ({ role }) => {
+  console.log('>>> IntakeForm component rendered');
 
-  const validationRules = {
-    origin: (v) => v?.trim() !== '',
-    destination: (v) => v?.trim() !== '',
-    weight: (v) => !isNaN(v) && Number(v) > 0,
-    contract_hash: (v) => /^0x[a-fA-F0-9]{64}$/.test(v),
-    rawManifest: (v) => v?.length > 0,
-    insurance: (v) => typeof v === 'boolean',
-  };
+  const { userLocale, userRegion } = useContext(UserContext);
+  const { language } = useAuth();
 
-  const errorText = {
-    origin: 'intake.errors.originRequired',
-    destination: 'intake.errors.destinationRequired',
-    weight: 'intake.errors.weightInvalid',
-    contract_hash: 'intake.errors.contractHashInvalid',
-    rawManifest: 'intake.errors.rawManifestMissing',
-    insurance: 'intake.errors.insuranceMissing',
-  };
+  const [feedbackStatus, setFeedbackStatus] = useState('idle');
+  const [formData, setFormData] = useState({});
+  const [apiPayload, setApiPayload] = useState('');
+  const [apiResponse, setApiResponse] = useState(null);
+  const [rawResponse, setRawResponse] = useState(null);
+  const [uiStep, setUiStep] = useState('idle');
 
-  const roleConfig = {
-    agent: ['origin', 'destination', 'weight', 'rawManifest', 'insurance'],
-    field: ['origin', 'destination', 'priority', 'fragility'],
-    ops: ['contract_hash', 'customs_clearance', 'carrier', 'transportMode']
-  };
+  const carrierOptions = getOptionsByRegion(userRegion)?.carriers || [];
 
-  const commonFields = {
-    origin: {
-      label: 'intake.label.origin',
-      placeholder: 'intake.placeholder.origin',
-    },
-    destination: {
-      label: 'intake.label.destination',
-      placeholder: 'intake.placeholder.destination',
-    },
-    insurance: {
-      label: 'intake.label.insurance',
-      placeholder: 'intake.placeholder.insurance',
-    },
-    weight: {
-      label: 'intake.label.weight',
-      placeholder: 'intake.placeholder.weight',
-    },
-    rawManifest: {
-      label: 'intake.field.rawManifest',
-      placeholder: 'intake.placeholder.rawManifest',
-      multiline: true,
-      rows: 4,
-    },
-    priority: {
-      label: 'intake.label.priority',
-      placeholder: 'intake.placeholder.priority',
-    },
-    fragility: {
-      label: 'intake.label.fragility',
-    },
-    transportMode: {
-      dropdown: true,
-      options: [
-        { value: 'cargo', text: 'intake.transport.cargo' },
-        { value: 'air', text: 'intake.transport.air' },
-        { value: 'truck', text: 'intake.transport.truck' },
-        { value: 'courier', text: 'intake.transport.courier' },
-      ],
-      label: 'intake.label.transportMode'
-    },
-    carrier: {
-      label: 'intake.label.carrier',
-      placeholder: 'intake.placeholder.carrier'
-    },
-    contract_hash: {
-      label: 'intake.label.contractHash',
-    },
-    customs_clearance: {
-      label: 'intake.label.customsStatus',
+  const handleSubmit = async (payloadSource) => {
+    setUiStep(`clicked (${payloadSource})`);
+    setFeedbackStatus('pending');
+    setApiResponse({ status: 'pending' });
+    setRawResponse({ status: 'debug', message: `handleSubmit started from ${payloadSource}` });
+
+    try {
+      let payload;
+      if (payloadSource === 'form') {
+        payload = formData;
+      } else {
+        payload = typeof apiPayload === 'string' ? JSON.parse(apiPayload) : apiPayload;
+      }
+
+      setUiStep('payload ready');
+      setRawResponse({ status: 'debug', message: 'Payload prepared', payload });
+
+      const res = await fetch(`${API_BASE_URL}/shipment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+          'X-Request-ID': crypto.randomUUID()
+        },
+        body: JSON.stringify(payload)
+      });
+
+      setUiStep(`fetch returned ${res.status}`);
+      const data = await res.json();
+      setRawResponse(data);
+
+      if (data.status === 'success') {
+        setApiResponse({
+          status: 'success',
+          carrier: data.carrier || payload.carrier,
+          token: data.token,
+          timestamp: data.timestamp
+        });
+        setFeedbackStatus('success');
+        setUiStep('success');
+
+        try {
+          await logUserAction({
+            source: 'IntakeForm',
+            role,
+            timestamp: new Date(),
+            action: `Submitted shipment ${data.token || '(no token)'}`,
+            carrier: payload.carrier,
+            origin: payload.origin,
+            destination: payload.destination,
+            contents: payload.contents,
+            status: 'pending'
+          });
+        } catch (logErr) {
+          console.error('[IntakeForm] logUserAction failed:', logErr);
+        }
+      } else {
+        setApiResponse({ status: 'error', message: data.message || 'Unknown error' });
+        setFeedbackStatus('error');
+        setUiStep('error');
+      }
+    } catch (err) {
+      setRawResponse({ status: 'error', message: err.message || 'Invalid JSON' });
+      setApiResponse({ status: 'error', message: err.message || 'Invalid JSON' });
+      setFeedbackStatus('error');
+      setUiStep('exception');
     }
   };
 
-  const fields = roleConfig[role] || [];
-
   return (
-    <Box sx={{ mb: 3 }}>
-      <Typography variant="subtitle1" sx={{ mb: 1 }}>
-        {t('intake.section.shippingDetails', userLocale)}
-      </Typography>
-
-      {/* 🧪 Live Translation Test */}
-      <Box sx={{ mb: 2, p: 1, backgroundColor: '#002f34', borderRadius: 2 }}>
-        <Typography variant="body2" color="info.main">
-          {`Live translation test [ES]: ${t('intake.label.origin', 'es')}`}
-        </Typography>
-        <Typography variant="body2" color="info.main">
-          {`Live translation test [JA]: ${t('intake.label.origin', 'ja')}`}
-        </Typography>
-        <Typography variant="body2" color="info.main">
-          {`Live translation test [EN]: ${t('intake.label.origin', 'en')}`}
-        </Typography>
+    <Box className="intake-view cryochrome" sx={{ px: 4, py: 5 }}>
+      {/* 🖥 Persistent Debug HUD */}
+      <Box sx={{
+        mb: 3, p: 2, backgroundColor: '#111', color: '#0f0',
+        fontFamily: 'monospace', border: '1px solid #0f0', borderRadius: 2
+      }}>
+        <Typography variant="subtitle2">DEBUG HUD</Typography>
+        <div>uiStep: {uiStep}</div>
+        <div>feedbackStatus: {feedbackStatus}</div>
+        <div>Last Payload: <pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(formData || apiPayload, null, 2)}</pre></div>
+        <div>Last Raw Response: <pre style={{ whiteSpace: 'pre-wrap' }}>{rawResponse ? JSON.stringify(rawResponse, null, 2) : '—'}</pre></div>
       </Box>
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-        {fields.map((key) => {
-          const config = commonFields[key];
-          if (!config) return null;
+      <TabWrapper defaultTab="Full Entry">
+        <Divider sx={{ mt: 4, mb: 2, borderColor: 'aqua' }} />
 
-          // 🔍 Diagnostic logging per field
-          console.log(`🧊 Rendering [${key}] →`, {
-            label: t(config.label, userLocale),
-            placeholder: t(config.placeholder, userLocale),
-            helper: t(`intake.helper.${key}`, userLocale),
-            value: formData[key],
-          });
+        {/* Full Entry Tab */}
+        <div label={t('intake.panel.title', language)}>
+          <IntakeFields
+            role={role}
+            userLocale={userLocale}
+            formData={formData}
+            setFormData={setFormData}
+            region={userRegion}
+          />
 
-          const value = formData[key];
-          const isError = validationRules[key] ? !validationRules[key](value) : false;
+          <LocalizedDropdown
+            label="carrier"
+            options={carrierOptions}
+            locale={userLocale}
+            value={formData.carrier}
+            onChange={(e) =>
+              setFormData((prev) => ({ ...prev, carrier: e.target.value }))
+            }
+          />
 
-          if (config.dropdown) {
-            return (
-              <Box key={key} sx={{ flex: '1 1 300px' }}>
-                <LocalizedDropdown
-                  label={config.label}
-                  options={config.options}
-                  locale={userLocale}
-                  value={value}
-                  onChange={update(key)}
-                />
-              </Box>
-            );
-          }
-
-          return (
-            <Box key={key} sx={{ flex: '1 1 300px' }}>
-              <TextField
-                label={t(config.label, userLocale)}
-                placeholder={config.placeholder ? t(config.placeholder, userLocale) : ''}
-                variant="filled"
-                fullWidth
-                multiline={config.multiline}
-                rows={config.rows}
-                value={value || ''}
-                onChange={update(key)}
-                error={isError}
-                helperText={
-                  isError
-                    ? t(errorText[key], userLocale)
-                    : t(`intake.helper.${key}`, userLocale)
+          <Box sx={{ mt: 3, textAlign: 'center' }}>
+            <Button
+              variant="contained"
+              onClick={() => handleSubmit('form')}
+            >
+              {t('intake.actions.submitOrder', language)}
+            </Button>
+            <Box sx={{ mt: 2 }}>
+              <CryoFeedback
+                status={feedbackStatus}
+                emoji={
+                  feedbackStatus === 'pending' ? '⏳' :
+                  feedbackStatus === 'success' ? '✅' :
+                  feedbackStatus === 'error' ? '⚠️' : '🧊'
                 }
-                InputProps={{ disableUnderline: true }}
-                sx={{
-                  backgroundColor: 'rgba(255,255,255,0.03)',
-                  borderRadius: 2,
-                  input: { color: '#e0f7fa' },
-                  label: { color: '#80deea' },
-                  fontFamily: config.multiline ? 'monospace' : 'inherit',
-                }}
+                animation={
+                  feedbackStatus === 'pending' ? 'pulse' :
+                  feedbackStatus === 'success' ? 'bounce' : 'shake'
+                }
+                message={
+                  feedbackStatus === 'pending'
+                    ? <>⏳ {t('intake.response.pending', language)}</>
+                    : feedbackStatus === 'success'
+                      ? <>✅ {t('intake.response.success', language)} – [
+                          {apiResponse?.carrier || '—'}, {apiResponse?.token || '—'}, {apiResponse?.timestamp || '—'}]
+                        </>
+                      : feedbackStatus === 'error'
+                        ? <>❌ {t('intake.response.error', language)}<br />
+                            <code>{apiResponse?.message || 'Unknown error'}</code>
+                          </>
+                        : null
+                }
               />
             </Box>
-          );
-        })}
-
-        {(mode === 'air' || mode === 'truck' || mode === 'courier') && (
-          <Box sx={{ flex: '1 1 300px' }}>
-            <FormControlLabel
-              label={t('intake.label.insurance', userLocale)}
-              control={
-                <Checkbox
-                  checked={formData.insurance || false}
-                  onChange={update('insurance')}
-                  sx={{
-                    color: '#e0f7fa',
-                    '&.Mui-checked': { color: '#26c6da' },
-                  }}
-                />
-              }
-              sx={{ mt: 2, ml: 1, color: '#80deea' }}
-            />
           </Box>
-        )}
-      </Box>
+        </div>
+
+        <Divider sx={{ mt: 4, mb: 2, borderColor: 'aqua' }} />
+
+        {/* API Payload Tab */}
+        <div label="API Payload">
+          <Typography variant="subtitle1" sx={{ mb: 1 }}>
+            {t('intake.section.manifestPaste', language)}
+          </Typography>
+          <TextField
+            label={t('intake.field.rawManifest', language)}
+            placeholder={t('intake.placeholder.apiPayload', language)}
+            multiline
+            rows={6}
+            variant="filled"
+            fullWidth
+            value={apiPayload}
+            onChange={(e) => setApiPayload(e.target.value)}
+            InputProps={{ disableUnderline: true }}
+            sx={{
+              backgroundColor: 'rgba(255,255,255,0.04)',
+              borderRadius: 2,
+              fontFamily: 'monospace',
+            }}
+          />
+
+          <Button
+            variant="outlined"
+            sx={{ mt: 2 }}
+            onClick={() => handleSubmit('api')}
+          >
+            {t('intake.actions.submitViaApi', language)}
+          </Button>
+        </div>
+
+        {/* Quick Submit Tab */}
+        <div label="Quick Submit">
+          <Button
+            variant="text"
+            onClick={() => handleSubmit('quick')}
+          >
+            Quick Submit
+          </Button>
+        </div>
+      </TabWrapper>
     </Box>
   );
 };
 
-export default IntakeFields;
+export default IntakeForm;
