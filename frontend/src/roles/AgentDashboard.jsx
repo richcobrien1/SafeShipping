@@ -20,10 +20,10 @@ const VideoBackground = styled("video")({
 });
 
 const FrostedPanel = styled(Paper)(({ theme }) => ({
-  margin: 0,
-  width: "100%",
-  height: "auto",
-  padding: "1rem",
+  margin: "20px",
+  width: "calc(100% - 40px)",
+  height: "calc(100% - 40px)",
+  padding: "2rem",
   // backdropFilter: "blur(3px)",
   // WebkitBackdropFilter: "blur(3px)",
   backgroundColor: "rgba(255, 255, 255, 0.05)",
