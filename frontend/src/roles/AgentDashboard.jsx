@@ -22,7 +22,7 @@ const VideoBackground = styled("video")({
 const FrostedPanel = styled(Paper)(({ theme }) => ({
   margin: 0,
   width: "100%",
-  height: "calc(100% - 40px)",
+  height: "auto",
   padding: "1rem",
   // backdropFilter: "blur(3px)",
   // WebkitBackdropFilter: "blur(3px)",

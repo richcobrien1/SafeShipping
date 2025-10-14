@@ -74,6 +74,8 @@ const SafeShippingIntakeForm = ({ title }) => {
   };
 
   const handleFormSubmit = async () => {
+    console.log('handleFormSubmit called');
+
     logUserAction({
       source: 'manual',
       role: userRole,
@@ -109,13 +111,16 @@ const SafeShippingIntakeForm = ({ title }) => {
           status: 'success',
           carrier: result.carrier,
           token: result.token,
-          timestamp: result.timestamp
+          blockchain_tx: result.blockchain_tx,
+          timestamp: result.timestamp,
+          contract_id: result.contract_id
         });
         setFeedbackStatus('success');
       } else {
         throw new Error(result.message || 'Unknown error');
       }
     } catch (err) {
+      console.error('Error:', err);
       setApiResponse({ status: 'error', message: err.message });
       setFeedbackStatus('error');
     }
@@ -229,6 +234,8 @@ const SafeShippingIntakeForm = ({ title }) => {
                     ✅ Verified Blockchain Token<br />
                     Carrier: <code>{apiResponse.carrier || '—'}</code><br />
                     Token: <code>{apiResponse.token || '—'}</code><br />
+                    Blockchain TX: <code>{apiResponse.blockchain_tx || '—'}</code><br />
+                    Contract ID: <code>{apiResponse.contract_id || '—'}</code><br />
                     Timestamp: <code>{apiResponse.timestamp || '—'}</code>
                   </>
                 ) : (
@@ -242,6 +249,23 @@ const SafeShippingIntakeForm = ({ title }) => {
           </Box>
         )}
       </Box>
+
+      {/* Response Display Panel */}
+      {apiResponse && (
+        <Box sx={{ border: '2px solid aqua', p: 2, mt: 5, mb: 4 }}>
+          <Typography variant="subtitle2" color="aqua" sx={{ mb: 2 }}>
+            Submission Response
+          </Typography>
+          <Box sx={{ backgroundColor: 'rgba(255,255,255,0.1)', p: 2, borderRadius: 1 }}>
+            <Typography sx={{ mb: 1 }}><strong>Status:</strong> {apiResponse.status}</Typography>
+            <Typography sx={{ mb: 1 }}><strong>Carrier:</strong> {apiResponse.carrier}</Typography>
+            <Typography sx={{ mb: 1 }}><strong>Token:</strong> <code>{apiResponse.token}</code></Typography>
+            <Typography sx={{ mb: 1 }}><strong>Blockchain TX:</strong> <code>{apiResponse.blockchain_tx}</code></Typography>
+            <Typography sx={{ mb: 1 }}><strong>Contract ID:</strong> <code>{apiResponse.contract_id}</code></Typography>
+            <Typography sx={{ mb: 1 }}><strong>Timestamp:</strong> <code>{apiResponse.timestamp}</code></Typography>
+          </Box>
+        </Box>
+      )}
     </Box>
     </Container>
   );
