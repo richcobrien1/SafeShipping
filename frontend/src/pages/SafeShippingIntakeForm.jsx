@@ -169,17 +169,18 @@ const SafeShippingIntakeForm = ({ title }) => {
           sx={{
             border: '1px solid aqua',
             borderRadius: 2,
-            backgroundColor: 'rgba(255,255,255,0.04)',
+            backgroundColor: 'rgba(255,255,255,0.1)',
             padding: '1rem',
             fontFamily: 'monospace',
-            color: '#e0f7fa'
+            color: '#e0f7fa',
+            mb: 2
           }}
         >
           <TextareaAutosize
             value={apiPayload}
             onChange={handleManifestPaste}
-            minRows={6}
-            maxRows={24}
+            minRows={8}
+            maxRows={20}
             style={{
               width: '100%',
               resize: 'none',
@@ -188,9 +189,11 @@ const SafeShippingIntakeForm = ({ title }) => {
               lineHeight: '1.6',
               border: 'none',
               outline: 'none',
-              backgroundColor: 'transparent',
+              backgroundColor: 'rgba(255,255,255,0.1)',
               color: 'inherit',
-              boxSizing: 'border-box'
+              boxSizing: 'border-box',
+              borderRadius: '4px',
+              padding: '8px'
             }}
           />
         </Box>
