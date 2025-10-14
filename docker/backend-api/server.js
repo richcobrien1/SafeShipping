@@ -2,6 +2,8 @@
 
 import express from 'express';
 import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -9,6 +11,35 @@ const PORT = process.env.PORT || 3000;
 // Middleware
 app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
+
+// --- Persistent storage for transactions ---
+const TRANSACTIONS_FILE = path.join(process.cwd(), 'transactions.json');
+let transactions = [];
+
+// Load transactions from file
+function loadTransactions() {
+  try {
+    if (fs.existsSync(TRANSACTIONS_FILE)) {
+      const data = fs.readFileSync(TRANSACTIONS_FILE, 'utf8');
+      transactions = JSON.parse(data);
+    }
+  } catch (err) {
+    console.error('Error loading transactions:', err);
+    transactions = [];
+  }
+}
+
+// Save transactions to file
+function saveTransactions() {
+  try {
+    fs.writeFileSync(TRANSACTIONS_FILE, JSON.stringify(transactions, null, 2));
+  } catch (err) {
+    console.error('Error saving transactions:', err);
+  }
+}
+
+// Load on startup
+loadTransactions();
 
 // --- In-memory store for mock audit records ---
 const auditLog = [];
@@ -110,8 +141,20 @@ app.post('/shipment', async (req, res) => {
       token: 'mock-live-token-' + Math.random().toString(36).substring(2, 10),
       blockchain_tx: '0x' + Math.random().toString(16).substring(2).padEnd(64, '0'),
       timestamp: new Date().toISOString(),
-      contract_id: 'demo-contract-' + Math.floor(Math.random() * 1000).toString().padStart(3, '0')
+      contract_id: 'demo-contract-' + Math.floor(Math.random() * 1000).toString().padStart(3, '0'),
+      summary: `Shipment from ${req.body.origin || 'Unknown'} to ${req.body.destination || 'Unknown'} via ${req.body.agent?.carrier || req.body.carrier || 'Unknown'}`
     };
+
+    // Record transaction
+    const transaction = {
+      id: 'TXN-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      type: 'shipment',
+      payload: req.body,
+      response: mockResponse,
+      timestamp: new Date().toISOString()
+    };
+    transactions.unshift(transaction);
+    saveTransactions();
 
     console.log('DEBUG: Returning stubbed blockchain response:', mockResponse);
     res.json(mockResponse);
@@ -136,8 +179,20 @@ app.post('/api/manifest', async (req, res) => {
       message: 'Manifest submitted successfully',
       token: 'mock-manifest-token-' + Math.random().toString(36).substring(2, 10),
       blockchain_tx: '0x' + Math.random().toString(16).substring(2).padEnd(64, '0'),
+      timestamp: new Date().toISOString(),
+      summary: `Manifest for carrier ${req.body.agent?.carrier || req.body.carrier || 'Unknown'} with ${req.body.contents ? req.body.contents.length : 0} items`
+    };
+
+    // Record transaction
+    const transaction = {
+      id: 'TXN-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      type: 'manifest',
+      payload: req.body,
+      response: mockResponse,
       timestamp: new Date().toISOString()
     };
+    transactions.unshift(transaction);
+    saveTransactions();
 
     console.log('DEBUG: Returning manifest response:', mockResponse);
     res.json(mockResponse);
@@ -145,6 +200,23 @@ app.post('/api/manifest', async (req, res) => {
     console.error('Manifest submission failed:', err);
     res.status(500).json({ status: 'error', message: err.message });
   }
+});
+
+// --- GET /transactions ---
+// Retrieve historical list of transactions
+app.get('/transactions', (req, res) => {
+  console.log('GET /transactions hit');
+  res.json({
+    status: 'ok',
+    message: 'Historical transactions',
+    data: transactions
+  });
+});
+
+// --- Alias /api/transactions to /transactions ---
+app.get('/api/transactions', (req, res) => {
+  console.log('GET /api/transactions hit — aliasing to /transactions');
+  res.redirect(307, '/transactions');
 });
 
 // --- Health check ---

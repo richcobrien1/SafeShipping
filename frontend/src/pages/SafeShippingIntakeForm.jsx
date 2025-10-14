@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { Box, Typography, Button, Divider } from '@mui/material';
+import { Box, Typography, Button, Divider, Container } from '@mui/material';
 import TextareaAutosize from '@mui/material/TextareaAutosize';
 import { UserContext } from '../context/UserProvider';
 import { useAuth } from '../auth/AuthContext';
@@ -122,7 +122,8 @@ const SafeShippingIntakeForm = ({ title }) => {
   };
 
   return (
-    <Box className="intake-view cryochrome" sx={{ px: 4, py: 5 }}>
+    <Container maxWidth={false}>
+      <Box className="intake-view cryochrome" sx={{ px: { xs: 1, md: 2 }, py: 5, maxWidth: '100%', width: '100%' }}>
       {/* 🔲 Intake Form */}
       <Box sx={{ p: 2, mb: 4 }}>
         <Typography variant="subtitle2" color="aqua" sx={{ mb: 2 }}>
@@ -242,6 +243,7 @@ const SafeShippingIntakeForm = ({ title }) => {
         )}
       </Box>
     </Box>
+    </Container>
   );
 };
 
