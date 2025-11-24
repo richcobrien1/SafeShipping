@@ -60,84 +60,100 @@ SafeShipping is a blockchain-based logistics platform using smart contracts, dec
 
 ## 🚧 In Progress
 
-### Arbitrum Testnet Integration (Current Priority)
+### Arbitrum Stylus Integration (Current Priority)
 
 **Status:** Planning Phase  
 **Start Date:** November 23, 2025  
-**Target Completion:** TBD (Account limitations - proceeding slowly)
+**Target Completion:** TBD (Account limitations - proceeding slowly)  
+**Deployment Strategy:** Rust/WASM → Arbitrum Stylus (EVM-compatible)
 
 #### Active Tasks:
-1. **[-] Research Arbitrum Testnet Options**
-   - Identify current Arbitrum testnet (Arbitrum Sepolia as of Nov 2025)
-   - Compare with Arbitrum Goerli (deprecated) alternatives
-   - Document testnet endpoints and requirements
+1. **[-] Research Arbitrum Stylus + Sepolia Testnet**
+   - Research Arbitrum Stylus for Rust/WASM deployment
+   - Identify Arbitrum Sepolia testnet (current testnet as of Nov 2025)
+   - Document Stylus CLI tools, deployment requirements, and testnet endpoints
+   - Review Stylus quickstart guide for Rust developers
 
-2. **[ ] Development Environment Setup**
-   - Verify Node.js/Python/Rust toolchain compatibility
-   - Configure Web3 libraries for Arbitrum
-   - Set up local testing framework
+2. **[ ] Install Stylus Development Tools**
+   - Install cargo-stylus CLI tool for contract deployment
+   - Configure Rust toolchain for Arbitrum Stylus deployment
+   - Verify WASM compilation compatibility with Stylus requirements
+   - Set up local testing framework for Stylus contracts
 
-3. **[ ] Wallet Configuration**
-   - MetaMask setup for Arbitrum testnet
+3. **[ ] Configure MetaMask for Arbitrum Sepolia**
+   - Add Arbitrum Sepolia testnet to MetaMask
+   - Configure correct RPC endpoints and chain ID
+   - Set up wallet for Stylus contract interactions
    - Document wallet connection process
-   - Configure RPC endpoints
 
-4. **[ ] Testnet Funding**
-   - Identify Arbitrum testnet faucets
-   - Obtain test ETH for transactions
-   - Document funding process for team
+4. **[ ] Get Sepolia ETH for Arbitrum**
+   - Obtain Sepolia ETH from faucet
+   - Bridge Sepolia ETH to Arbitrum Sepolia testnet for gas fees
+   - Document faucet sources and bridging process
+   - Test transaction capabilities
 
-5. **[ ] Smart Contract Deployment**
-   - Deploy WASM contracts to Arbitrum testnet
-   - Verify contract functionality on Layer-2
+5. **[ ] Adapt Rust Contract for Stylus**
+   - Review current safeshipping WASM contract (`contracts/safeshipping/src/lib.rs`)
+   - Adapt for Stylus compatibility and EVM-compatibility layer
+   - Update dependencies for Stylus SDK
+   - Ensure order validation and event emission work with Stylus
+
+6. **[ ] Deploy Contract to Arbitrum Stylus Testnet**
+   - Deploy safeshipping Rust/WASM contract using cargo-stylus
+   - Verify deployment on Arbitrum Sepolia
+   - Activate contract on Stylus (required for contract to remain callable)
    - Document deployment scripts and procedures
 
-6. **[ ] Blockchain Request Testing**
-   - Create test scripts for read/write operations
-   - Integrate with backend API
+7. **[ ] Test Contract Interactions via Stylus**
+   - Write scripts to interact with deployed Stylus contract
+   - Test order creation, validation, and event emission
+   - Integrate with backend API for manifest submission
    - Validate transaction confirmation flow
 
-7. **[ ] Transaction Monitoring**
-   - Set up Arbiscan testnet explorer integration
+8. **[ ] Monitor Transactions on Arbiscan**
+   - Set up Arbiscan Sepolia explorer integration
+   - Monitor, debug, and verify Stylus contract transactions
    - Implement transaction tracking in backend
-   - Create debugging utilities
+   - Create debugging utilities for Stylus-specific issues
 
-8. **[ ] Documentation**
-   - Document complete setup process
-   - Create troubleshooting guide
+9. **[ ] Document Stylus Deployment Process**
+   - Create comprehensive documentation for Rust/WASM → Arbitrum Stylus workflow
+   - Include troubleshooting guide for Stylus deployment
    - Prepare onboarding materials for team
+   - Document activation requirements and best practices
 
 ---
 
 ## 📅 Near-Term Roadmap (Next 30 Days)
 
-### Week 1-2: Arbitrum Testnet Foundation
-- [ ] Complete testnet research and selection
-- [ ] Set up development wallet and obtain test ETH
-- [ ] Deploy initial smart contract to testnet
-- [ ] Validate basic transaction flow
+### Week 1-2: Arbitrum Stylus Foundation
+- [ ] Complete Stylus research and Arbitrum Sepolia testnet setup
+- [ ] Install cargo-stylus and configure development tools
+- [ ] Set up MetaMask with Arbitrum Sepolia and obtain test ETH
+- [ ] Adapt Rust contract for Stylus compatibility
 
-### Week 3-4: Integration & Testing
-- [ ] Connect backend API to Arbitrum testnet
-- [ ] Update frontend to display real blockchain transactions
-- [ ] Implement transaction monitoring and error handling
-- [ ] Create automated test suite for blockchain interactions
+### Week 3-4: Deployment & Testing
+- [ ] Deploy safeshipping contract to Arbitrum Stylus testnet
+- [ ] Test contract interactions and validate order creation flow
+- [ ] Connect backend API to Arbitrum Stylus
+- [ ] Update frontend to display real Stylus transaction hashes
 
-### Ongoing: Documentation & Optimization
+### Ongoing: Monitoring & Documentation
+- [ ] Monitor transactions via Arbiscan Sepolia explorer
 - [ ] Update project.log.md with weekly progress
-- [ ] Document all Arbitrum-specific configurations
-- [ ] Optimize gas usage and transaction patterns
-- [ ] Prepare for mainnet deployment considerations
+- [ ] Document Stylus-specific configurations and workflows
+- [ ] Optimize gas usage and prepare for mainnet considerations
 
 ---
 
 ## 🎯 Strategic Goals (Q4 2025 - Q1 2026)
 
-### Phase 1: Testnet Validation (December 2025)
-- Fully functional Arbitrum testnet integration
-- Complete end-to-end workflow testing
-- Performance benchmarking and optimization
-- Team training and documentation
+### Phase 1: Stylus Testnet Validation (December 2025)
+- Fully functional Arbitrum Stylus testnet integration
+- Rust/WASM contract deployed and activated on Arbitrum Sepolia
+- Complete end-to-end workflow testing (manifest → Stylus contract → events)
+- Performance benchmarking and gas optimization
+- Team training on Stylus deployment and documentation
 
 ### Phase 2: Grant Submissions (January 2026)
 - Submit Arbitrum grant proposal
@@ -162,10 +178,12 @@ SafeShipping is a blockchain-based logistics platform using smart contracts, dec
 ## 🔧 Technical Stack
 
 ### Blockchain & Smart Contracts
-- **Primary Chain:** Arbitrum (Layer-2)
-- **Smart Contract Language:** Rust → WASM
-- **Development Tools:** wasm-pack, Cargo
+- **Primary Chain:** Arbitrum Stylus (Layer-2, EVM-compatible)
+- **Smart Contract Language:** Rust → WASM via Stylus
+- **Development Tools:** cargo-stylus, wasm-pack, Cargo
+- **Deployment:** Arbitrum Stylus SDK for Rust/WASM contracts
 - **Testing:** Custom test framework in `/contracts/test`
+- **Testnet:** Arbitrum Sepolia
 
 ### Backend Services
 - **Framework:** FastAPI (Python)
@@ -211,16 +229,17 @@ SafeShipping is a blockchain-based logistics platform using smart contracts, dec
    - Proceeding at reduced pace
    - Mitigation: Focus on planning and documentation tasks
 
-2. **Testnet Selection** (Medium Impact)
-   - Need to verify current Arbitrum testnet status
-   - Arbitrum Goerli may be deprecated
-   - Action: Research and document current options
+2. **Stylus Learning Curve** (Medium Impact)
+   - Team needs to learn Stylus-specific deployment tools (cargo-stylus)
+   - Rust/WASM → Stylus compilation pipeline differs from standard WASM
+   - Action: Complete Stylus quickstart guide, document learnings
 
 ### Known Technical Risks
-1. **WASM Contract Deployment on Arbitrum**
-   - Arbitrum compatibility with WASM needs validation
-   - May require additional tooling or compilation steps
-   - Mitigation: Early testing on testnet
+1. **Stylus Contract Adaptation**
+   - Current WASM contract may need modifications for Stylus SDK
+   - EVM-compatibility layer integration requires testing
+   - Contract activation requirements on Stylus (contracts must be reactivated)
+   - Mitigation: Follow Stylus Rust quickstart guide, early testing on Sepolia testnet
 
 2. **Gas Optimization**
    - Layer-2 fees still need optimization
@@ -238,7 +257,10 @@ SafeShipping is a blockchain-based logistics platform using smart contracts, dec
 
 ### November 23, 2025
 - Created comprehensive project log document
-- Established 8-phase task list for Arbitrum testnet integration
+- Discovered Arbitrum Stylus support for Rust/WASM contracts
+- Updated deployment strategy to use Arbitrum Stylus (EVM-compatible WASM)
+- Established 9-phase task list for Arbitrum Stylus integration
+- Updated technical stack to reflect Stylus deployment path
 - Reviewed project structure and current status
 - Documented near-term roadmap and strategic goals
 
@@ -268,32 +290,37 @@ SafeShipping is a blockchain-based logistics platform using smart contracts, dec
 ## 📝 Action Items
 
 ### Immediate (This Week)
-- [ ] Research current Arbitrum testnet status (Sepolia vs others)
-- [ ] Document testnet endpoints and faucet locations
-- [ ] Create Arbitrum integration documentation outline
-- [ ] Update grant proposal with latest technical progress
+- [ ] Research Arbitrum Stylus documentation and quickstart guide
+- [ ] Document Arbitrum Sepolia testnet endpoints and faucet locations
+- [ ] Install cargo-stylus CLI tool
+- [ ] Create Arbitrum Stylus integration documentation outline
 
 ### Short-Term (Next 2 Weeks)
-- [ ] Install and configure MetaMask for Arbitrum testnet
-- [ ] Obtain testnet ETH from faucet
-- [ ] Deploy test contract to Arbitrum testnet
-- [ ] Create deployment scripts and procedures
+- [ ] Configure MetaMask for Arbitrum Sepolia testnet
+- [ ] Obtain Sepolia ETH and bridge to Arbitrum Sepolia
+- [ ] Adapt current Rust contract for Stylus SDK compatibility
+- [ ] Deploy test contract to Arbitrum Stylus testnet
+- [ ] Verify contract activation and interaction
 
 ### Medium-Term (Next Month)
-- [ ] Integrate backend with live Arbitrum testnet
-- [ ] Update frontend to show real transaction hashes
-- [ ] Implement transaction monitoring dashboard
-- [ ] Complete comprehensive testing suite
+- [ ] Integrate backend with live Arbitrum Stylus testnet
+- [ ] Update frontend to show real Stylus transaction hashes
+- [ ] Implement transaction monitoring via Arbiscan Sepolia
+- [ ] Complete comprehensive testing suite for Stylus contracts
+- [ ] Document Stylus deployment workflow and best practices
 
 ---
 
 ## 📚 Resources & References
 
-### Arbitrum Documentation
+### Arbitrum Stylus Documentation
 - Arbitrum Portal: https://portal.arbitrum.io/
 - Developer Docs: https://docs.arbitrum.io/
+- Stylus Overview: https://arbitrum.io/stylus
+- Stylus Quickstart (Rust): https://docs.arbitrum.io/ (quickstart section)
+- Arbitrum Sepolia Explorer: https://sepolia.arbiscan.io/
 - Testnet Faucet: (to be documented after research)
-- Block Explorer: https://sepolia.arbiscan.io/
+- cargo-stylus CLI: https://github.com/OffchainLabs/cargo-stylus
 
 ### Internal Documentation
 - `/docs/Grant Proposals/Arbitrum_Grant_Proposal.md`
