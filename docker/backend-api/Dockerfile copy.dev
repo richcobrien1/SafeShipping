@@ -1,0 +1,26 @@
+# backend-api/Dockerfile.dev
+# Development build for SafeShipping backend API
+# Usage: docker compose up --build backend_api
+
+FROM node:20-slim
+
+# Set working directory inside container
+WORKDIR /app
+
+# Copy package files first for better caching
+COPY package.json package-lock.json ./
+
+# Install dependencies
+RUN npm install --global npm@latest && npm install
+
+# Copy the rest of the backend-api source
+COPY . ./
+
+# Optional: run build step if package.json has a build script
+RUN if npm run | grep -q build; then npm run build; else echo "ℹ️ No build script found, skipping build step."; fi
+
+# Expose the port your server listens on
+EXPOSE 3000
+
+# Start the server
+CMD ["node", "server.js"]

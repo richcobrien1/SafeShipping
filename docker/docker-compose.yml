@@ -1,0 +1,54 @@
+services:
+  backend_api:
+    build:
+      context: ./backend-api
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend-api:/app
+    networks:
+      - app_network
+    depends_on:
+      - intake_service
+    command: ["node", "server.js"]
+
+  intake_service:
+    build: ./intake-service
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./intake-service:/app
+    networks:
+      - app_network
+    command: ["node", "server.js"]
+    environment:
+      - BLOCKCHAIN_MODE=live
+      - BACKEND_API_URL=http://backend_api:3000
+      - RPC_URL=
+      - PRIVATE_KEY=
+
+  frontend:
+    environment:
+      - VITE_API_BASE_URL=http://backend_api:3000
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    working_dir: /app
+    volumes:
+      - ../frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    networks:
+      - app_network
+    depends_on:
+      - backend_api
+    command: ["npm", "run", "dev", "--", "--host"]
+
+networks:
+  app_network:
+    driver: bridge
+
+volumes:
+  db_data:
